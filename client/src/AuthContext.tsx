@@ -1,60 +1,66 @@
-import React, { createContext, useState, useContext, type ReactNode } from 'react';
+import React, { useState, useEffect, useCallback, type ReactNode } from 'react';
 import axios from 'axios';
+import { AuthContext, type User } from './useAuth';
 
-interface User {
-  id: number;
-  username: string;
+axios.interceptors.request.use((config) => {
+  const savedToken = localStorage.getItem('token');
+  if (savedToken && !config.headers.Authorization) {
+    config.headers.Authorization = `Bearer ${savedToken}`;
+  }
+  return config;
+});
+
+function readSavedUser(): User | null {
+  try {
+    const savedUser = localStorage.getItem('user');
+    return savedUser ? (JSON.parse(savedUser) as User) : null;
+  } catch {
+    localStorage.removeItem('user');
+    localStorage.removeItem('token');
+    return null;
+  }
 }
-
-interface AuthContextType {
-  user: User | null;
-  token: string | null;
-  login: (token: string, user: User) => void;
-  logout: () => void;
-}
-
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<User | null>(() => {
-    const savedUser = localStorage.getItem('user');
-    return savedUser ? JSON.parse(savedUser) : null;
-  });
-  const [token, setToken] = useState<string | null>(() => {
-      return localStorage.getItem('token');
-  });
+  const [user, setUser] = useState<User | null>(readSavedUser);
+  const [token, setToken] = useState<string | null>(() => localStorage.getItem('token'));
 
-  const login = (newToken: string, newUser: User) => {
+  const login = useCallback((newToken: string, newUser: User) => {
     localStorage.setItem('token', newToken);
     localStorage.setItem('user', JSON.stringify(newUser));
     setToken(newToken);
     setUser(newUser);
-    axios.defaults.headers.common['Authorization'] = `Bearer ${newToken}`;
-  };
+  }, []);
 
-  const logout = () => {
+  const logout = useCallback(() => {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     setToken(null);
     setUser(null);
-    delete axios.defaults.headers.common['Authorization'];
-  };
+  }, []);
 
-  if (token) {
-      axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-  }
+  useEffect(() => {
+    const interceptorId = axios.interceptors.response.use(
+      (response) => response,
+      (error) => {
+        const status = error?.response?.status;
+        const url: string = error?.config?.url || '';
+        const isAuthEndpoint = url.includes('/login') || url.includes('/register');
+        if ((status === 401 || status === 403) && !isAuthEndpoint) {
+          logout();
+        }
+        return Promise.reject(error);
+      }
+    );
+
+    return () => {
+      axios.interceptors.response.eject(interceptorId);
+    };
+  }, [logout]);
 
   return (
     <AuthContext.Provider value={{ user, token, login, logout }}>
       {children}
     </AuthContext.Provider>
   );
-};
-
-export const useAuth = () => {
-  const context = useContext(AuthContext);
-  if (context === undefined) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
-  return context;
 };

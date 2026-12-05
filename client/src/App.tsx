@@ -15,7 +15,8 @@ import { ProfilePage } from './components/ProfilePage'
 import { SophonPage } from './components/SophonPage'
 import { AIAssistant } from './components/AIAssistant'
 import { LoginPage } from './LoginPage'
-import { AuthProvider, useAuth } from './AuthContext'
+import { AuthProvider } from './AuthContext'
+import { useAuth } from './useAuth'
 import { LogOut, ChevronLeft, ChevronRight, Sparkles, Settings, Compass, LayoutDashboard, Lock, User, Crown, Bot, Activity } from 'lucide-react'
 import clsx from 'clsx'
 
@@ -198,6 +199,7 @@ function AppContent() {
                         >
                             <div className="min-w-[18rem]">
                                 <AssetForm
+                                    key={editingAsset ? editingAsset.id : 'new'}
                                     onAdd={handleAdd}
                                     onUpdate={handleUpdate}
                                     editingAsset={editingAsset}

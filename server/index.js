@@ -53,6 +53,9 @@ app.post('/api/register', (req, res) => {
 
 app.post('/api/login', (req, res) => {
     const { username, password } = req.body;
+    if (!username || !password) {
+        return res.status(400).json({ error: "Username and password required" });
+    }
     
     db.get(`SELECT * FROM users WHERE username = ?`, [username], (err, user) => {
         if (err) return res.status(500).json({ error: err.message });
@@ -105,17 +108,20 @@ app.get('/api/assets', authenticateToken, (req, res) => {
 
 app.post('/api/assets', authenticateToken, (req, res) => {
   const { name, category, purchase_date, store, price, resale_price, photo_url, location, notes, warranty_expiry } = req.body;
+  if (!name || !category || !purchase_date || price === undefined || price === null || Number.isNaN(Number(price))) {
+    return res.status(400).json({ error: "name, category, purchase_date, and valid price are required" });
+  }
   const sql = `INSERT INTO assets (user_id, name, category, purchase_date, store, price, resale_price, photo_url, location, notes, warranty_expiry) VALUES (?,?,?,?,?,?,?,?,?,?,?)`;
-  const params = [req.user.id, name, category, purchase_date, store, price, resale_price, photo_url, location, notes, warranty_expiry];
+  const params = [req.user.id, name, category, purchase_date, store, Number(price), resale_price ?? null, photo_url, location, notes, warranty_expiry];
   
-  db.run(sql, params, function (err, result) {
+  db.run(sql, params, function (err) {
     if (err) {
       res.status(400).json({ "error": err.message });
       return;
     }
     res.json({
       "message": "success",
-      "data": { id: this.lastID, user_id: req.user.id, ...req.body },
+      "data": { id: this.lastID, user_id: req.user.id, ...req.body, price: Number(price) },
       "id": this.lastID
     });
   });
@@ -123,17 +129,23 @@ app.post('/api/assets', authenticateToken, (req, res) => {
 
 app.put('/api/assets/:id', authenticateToken, (req, res) => {
   const { name, category, purchase_date, store, price, resale_price, photo_url, location, notes, warranty_expiry } = req.body;
+  if (!name || !category || !purchase_date || price === undefined || price === null || Number.isNaN(Number(price))) {
+    return res.status(400).json({ error: "name, category, purchase_date, and valid price are required" });
+  }
   const sql = `UPDATE assets SET name=?, category=?, purchase_date=?, store=?, price=?, resale_price=?, photo_url=?, location=?, notes=?, warranty_expiry=? WHERE id=? AND user_id=?`;
-  const params = [name, category, purchase_date, store, price, resale_price, photo_url, location, notes, warranty_expiry, req.params.id, req.user.id];
+  const params = [name, category, purchase_date, store, Number(price), resale_price ?? null, photo_url, location, notes, warranty_expiry, req.params.id, req.user.id];
   
-  db.run(sql, params, function (err, result) {
+  db.run(sql, params, function (err) {
     if (err) {
       res.status(400).json({ "error": err.message });
       return;
     }
+    if (this.changes === 0) {
+      return res.status(404).json({ "error": "Asset not found" });
+    }
     res.json({
       "message": "success",
-      "data": { id: req.params.id, user_id: req.user.id, ...req.body },
+      "data": { id: Number(req.params.id), user_id: req.user.id, ...req.body, price: Number(price) },
       "changes": this.changes
     });
   });
@@ -141,10 +153,13 @@ app.put('/api/assets/:id', authenticateToken, (req, res) => {
 
 app.delete('/api/assets/:id', authenticateToken, (req, res) => {
     const sql = 'DELETE FROM assets WHERE id = ? AND user_id = ?';
-    db.run(sql, [req.params.id, req.user.id], function (err, result) {
+    db.run(sql, [req.params.id, req.user.id], function (err) {
         if (err) {
-            res.status(400).json({ "error": res.message });
+            res.status(400).json({ "error": err.message });
             return;
+        }
+        if (this.changes === 0) {
+            return res.status(404).json({ "error": "Asset not found" });
         }
         res.json({ message: "deleted", changes: this.changes });
     });
@@ -152,29 +167,31 @@ app.delete('/api/assets/:id', authenticateToken, (req, res) => {
 
 // --- Market Stats (Mock) ---
 app.get('/api/market-stats', authenticateToken, (req, res) => {
-    const { name, price, purchase_date } = req.query;
+    const safeName = String(req.query.name || '').trim();
+    const basePrice = Number(req.query.price) || 0;
     
-    // Deterministic mock generation based on name
+    // Deterministic mock generation based on name (non-negative hash)
     let hash = 0;
-    for (let i = 0; i < name.length; i++) {
-        hash = name.charCodeAt(i) + ((hash << 5) - hash);
+    for (let i = 0; i < safeName.length; i++) {
+        hash = safeName.charCodeAt(i) + ((hash << 5) - hash);
+        hash |= 0;
     }
+    const absHash = Math.abs(hash);
     
     // Simulate "market price" variance
-    const basePrice = parseFloat(price);
-    const variance = (hash % 20) + 10; // 10-30% variance
+    const variance = (absHash % 20) + 10; // 10-29% variance
     const marketAverage = basePrice * (1 + (variance / 100)); // Market is usually more expensive than what "smart" users buy ;)
 
-    let percentile = 70 + (hash % 29); // 70-99%
+    let percentile = 70 + (absHash % 29); // 70-98%
     
-    if (parseFloat(price) > marketAverage) {
-        percentile = 20 + (hash % 30);
+    if (basePrice > marketAverage) {
+        percentile = 20 + (absHash % 30);
     }
 
-    let bestResaleDays = 180 + (hash % 200);
+    let bestResaleDays = 180 + (absHash % 200);
     let message = `Your purchase price is lower than ${percentile}% of users.`;
 
-    if (name && name.toLowerCase().includes('iphone')) {
+    if (safeName.toLowerCase().includes('iphone')) {
         const today = new Date();
         const month = today.getMonth() + 1;
         const day = today.getDate();
@@ -209,6 +226,7 @@ app.get('/api/market-stats', authenticateToken, (req, res) => {
 
 app.post('/api/ai/generate-card', authenticateToken, async (req, res) => {
     const { apiKey, assets, customPrompt } = req.body;
+    const safeAssets = Array.isArray(assets) ? assets : [];
 
     if (!apiKey) {
         return res.status(400).json({ error: "Aliyun API Key is required" });
@@ -216,14 +234,14 @@ app.post('/api/ai/generate-card', authenticateToken, async (req, res) => {
 
     try {
         // 1. Analyze assets to build a smart prompt (Only if customPrompt is missing)
-        const cars = assets.filter(a => a.category === 'Car').map(a => a.name).slice(0, 1);
-        const gadgets = assets.filter(a => a.category !== 'Car').slice(0, 4).map(a => a.name).join('，');
+        const cars = safeAssets.filter(a => a.category === 'Car').map(a => a.name).slice(0, 1);
+        const gadgets = safeAssets.filter(a => a.category !== 'Car').slice(0, 4).map(a => a.name).join('，');
         
         let vibe = "科技数码博主";
         let characterDesc = "穿着时尚卫衣的年轻极客男性";
         
         const categoryCount = {};
-        assets.forEach(a => { categoryCount[a.category] = (categoryCount[a.category] || 0) + 1; });
+        safeAssets.forEach(a => { categoryCount[a.category] = (categoryCount[a.category] || 0) + 1; });
 
         if (categoryCount['Camera'] > 1) { vibe = "摄影大师"; characterDesc = "穿着摄影马甲，戴着鸭舌帽的潮流摄影师"; }
         else if (categoryCount['Console'] > 0 || categoryCount['PC'] > 0) { vibe = "电竞玩家"; characterDesc = "戴着电竞耳机的酷炫游戏玩家"; }

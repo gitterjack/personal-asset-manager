@@ -42,9 +42,16 @@ const db = new sqlite3.Database(dbPath, (err) => {
           photo_url TEXT,
           location TEXT,
           notes TEXT,
+          warranty_expiry TEXT,
           created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
           FOREIGN KEY(user_id) REFERENCES users(id)
-        )`);
+        )`, (err) => {
+            if (!err) {
+                db.run(`ALTER TABLE assets ADD COLUMN warranty_expiry TEXT`, () => {
+                    // Ignore error if column already exists
+                });
+            }
+        });
     });
   }
 });

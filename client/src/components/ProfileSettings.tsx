@@ -31,8 +31,10 @@ export const ProfileSettings: React.FC<Props> = ({ isOpen, onClose }) => {
           const res = await axios.get('/api/user/profile');
           if (res.data) {
               setFormData(prev => ({
-                  ...prev,
-                  ...res.data
+                  gender: res.data.gender ?? prev.gender,
+                  age: res.data.age !== null && res.data.age !== undefined && res.data.age !== '' ? Number(res.data.age) : prev.age,
+                  job: res.data.job ?? '',
+                  location: res.data.location ?? ''
               }));
           }
       } catch (e) {
@@ -46,7 +48,7 @@ export const ProfileSettings: React.FC<Props> = ({ isOpen, onClose }) => {
       try {
           await axios.put('/api/user/profile', formData);
           onClose();
-      } catch (e) {
+      } catch {
           alert('保存失败');
       } finally {
           setLoading(false);

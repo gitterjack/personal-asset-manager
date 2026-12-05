@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { User, Users, FileText, CreditCard, Activity, MapPin, Phone, Mail, Edit2, ScanFace, Mic, Video, Fingerprint, Sparkles, FileSignature, CheckCircle2, Bot, MessageSquare, X, RefreshCw, Plus } from 'lucide-react';
 import clsx from 'clsx';
+import { useAuth } from '../useAuth';
 
 interface FamilyMember {
     id: string;
@@ -12,8 +13,12 @@ interface FamilyMember {
 }
 
 export const ProfilePage: React.FC = () => {
+    const { user } = useAuth();
     const [activeSubTab, setActiveSubTab] = useState<'basic' | 'family' | 'assets' | 'avatar'>('avatar');
     const [avatarAuth, setAvatarAuth] = useState(false);
+    const [voiceEnabled, setVoiceEnabled] = useState(true);
+    const [videoEnabled, setVideoEnabled] = useState(true);
+    const [biometricEnabled, setBiometricEnabled] = useState(false);
 
     // Family Tree State
     const [familyMembers, setFamilyMembers] = useState<FamilyMember[]>([
@@ -55,7 +60,7 @@ export const ProfilePage: React.FC = () => {
 
                 <div className="flex-1 text-center md:text-left z-[1]">
                     <div className="flex items-center justify-center md:justify-start gap-2 mb-1">
-                        <h1 className="text-2xl font-bold text-gray-900">Admin User</h1>
+                        <h1 className="text-2xl font-bold text-gray-900">{user?.username || 'Admin User'}</h1>
                         <span className="px-2 py-0.5 bg-blue-100 text-blue-700 text-xs font-bold rounded-full">Lv.3 资深管家</span>
                     </div>
                     <p className="text-gray-500 text-sm mb-4">加入 Alive 第 128 天</p>
@@ -120,51 +125,72 @@ export const ProfilePage: React.FC = () => {
                     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
 
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <div className="bg-gray-50 rounded-xl p-4 border border-gray-100 flex flex-col justify-between h-32">
+                            <div className={clsx("bg-gray-50 rounded-xl p-4 border border-gray-100 flex flex-col justify-between h-32 transition-opacity", !voiceEnabled && "opacity-70")}>
                                 <div className="flex justify-between items-start">
                                     <div className="p-2 bg-blue-100 rounded-lg text-blue-600">
                                         <Mic size={20} />
                                     </div>
-                                    <div className="relative inline-block w-10 mr-2 align-middle select-none transition duration-200 ease-in">
-                                        <input type="checkbox" checked className="toggle-checkbox absolute block w-5 h-5 rounded-full bg-white border-4 appearance-none cursor-pointer border-blue-500 right-0" />
-                                        <label className="toggle-label block overflow-hidden h-5 rounded-full bg-blue-500 cursor-pointer"></label>
-                                    </div>
+                                    <label className="relative inline-flex items-center cursor-pointer">
+                                        <input
+                                            type="checkbox"
+                                            checked={voiceEnabled}
+                                            onChange={(e) => setVoiceEnabled(e.target.checked)}
+                                            className="sr-only"
+                                        />
+                                        <span className={clsx("w-10 h-5 rounded-full transition-colors flex items-center px-0.5", voiceEnabled ? "bg-blue-500 justify-end" : "bg-gray-300 justify-start")}>
+                                            <span className="w-4 h-4 rounded-full bg-white shadow" />
+                                        </span>
+                                    </label>
                                 </div>
                                 <div>
                                     <h4 className="font-bold text-gray-800">声纹资料</h4>
-                                    <p className="text-xs text-gray-500">已录制 32 分钟</p>
+                                    <p className="text-xs text-gray-500">{voiceEnabled ? '已录制 32 分钟' : '已暂停采集'}</p>
                                 </div>
                             </div>
 
-                            <div className="bg-gray-50 rounded-xl p-4 border border-gray-100 flex flex-col justify-between h-32">
+                            <div className={clsx("bg-gray-50 rounded-xl p-4 border border-gray-100 flex flex-col justify-between h-32 transition-opacity", !videoEnabled && "opacity-70")}>
                                 <div className="flex justify-between items-start">
                                     <div className="p-2 bg-purple-100 rounded-lg text-purple-600">
                                         <Video size={20} />
                                     </div>
-                                    <div className="relative inline-block w-10 mr-2 align-middle select-none transition duration-200 ease-in">
-                                        <input type="checkbox" checked className="toggle-checkbox absolute block w-5 h-5 rounded-full bg-white border-4 appearance-none cursor-pointer border-purple-500 right-0" />
-                                        <label className="toggle-label block overflow-hidden h-5 rounded-full bg-purple-500 cursor-pointer"></label>
-                                    </div>
+                                    <label className="relative inline-flex items-center cursor-pointer">
+                                        <input
+                                            type="checkbox"
+                                            checked={videoEnabled}
+                                            onChange={(e) => setVideoEnabled(e.target.checked)}
+                                            className="sr-only"
+                                        />
+                                        <span className={clsx("w-10 h-5 rounded-full transition-colors flex items-center px-0.5", videoEnabled ? "bg-purple-500 justify-end" : "bg-gray-300 justify-start")}>
+                                            <span className="w-4 h-4 rounded-full bg-white shadow" />
+                                        </span>
+                                    </label>
                                 </div>
                                 <div>
                                     <h4 className="font-bold text-gray-800">影像资料</h4>
-                                    <p className="text-xs text-gray-500">已上传 15 段视频</p>
+                                    <p className="text-xs text-gray-500">{videoEnabled ? '已上传 15 段视频' : '已暂停同步'}</p>
                                 </div>
                             </div>
 
-                            <div className="bg-gray-50 rounded-xl p-4 border border-gray-100 flex flex-col justify-between h-32 opacity-70">
+                            <div className={clsx("bg-gray-50 rounded-xl p-4 border border-gray-100 flex flex-col justify-between h-32 transition-opacity", !biometricEnabled && "opacity-70")}>
                                 <div className="flex justify-between items-start">
-                                    <div className="p-2 bg-gray-200 rounded-lg text-gray-600">
+                                    <div className={clsx("p-2 rounded-lg", biometricEnabled ? "bg-emerald-100 text-emerald-600" : "bg-gray-200 text-gray-600")}>
                                         <Fingerprint size={20} />
                                     </div>
-                                    <div className="relative inline-block w-10 mr-2 align-middle select-none transition duration-200 ease-in">
-                                        <input type="checkbox" className="toggle-checkbox absolute block w-5 h-5 rounded-full bg-white border-4 appearance-none cursor-pointer border-gray-300" />
-                                        <label className="toggle-label block overflow-hidden h-5 rounded-full bg-gray-300 cursor-pointer"></label>
-                                    </div>
+                                    <label className="relative inline-flex items-center cursor-pointer">
+                                        <input
+                                            type="checkbox"
+                                            checked={biometricEnabled}
+                                            onChange={(e) => setBiometricEnabled(e.target.checked)}
+                                            className="sr-only"
+                                        />
+                                        <span className={clsx("w-10 h-5 rounded-full transition-colors flex items-center px-0.5", biometricEnabled ? "bg-emerald-500 justify-end" : "bg-gray-300 justify-start")}>
+                                            <span className="w-4 h-4 rounded-full bg-white shadow" />
+                                        </span>
+                                    </label>
                                 </div>
                                 <div>
                                     <h4 className="font-bold text-gray-800">生物特征</h4>
-                                    <p className="text-xs text-gray-500">未授权 Face ID</p>
+                                    <p className="text-xs text-gray-500">{biometricEnabled ? '已授权 Face ID' : '未授权 Face ID'}</p>
                                 </div>
                             </div>
                         </div>

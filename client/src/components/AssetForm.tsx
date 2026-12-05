@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import type { NewAsset, Asset } from '../types';
 import { Smartphone, Monitor, Laptop, Camera, Headphones, Keyboard, Box, Car, Gamepad2, Tablet, BookOpen, X, Image as ImageIcon, Mic, Type, Upload, Loader2 } from 'lucide-react';
 import clsx from 'clsx';
@@ -32,11 +32,22 @@ interface Props {
 
 type InputMode = 'manual' | 'image' | 'voice';
 
-export const AssetForm: React.FC<Props> = ({ onAdd, onUpdate, editingAsset, onCancelEdit }) => {
-  const [mode, setMode] = useState<InputMode>('manual');
-  const [isProcessing, setIsProcessing] = useState(false);
-  const [voiceText, setVoiceText] = useState('');
-  const [formData, setFormData] = useState<NewAsset>({
+function buildInitialFormData(editingAsset: Asset | null): NewAsset {
+  if (editingAsset) {
+    return {
+      name: editingAsset.name,
+      category: editingAsset.category,
+      purchase_date: editingAsset.purchase_date,
+      store: editingAsset.store || '',
+      price: editingAsset.price,
+      resale_price: editingAsset.resale_price || 0,
+      photo_url: editingAsset.photo_url || '',
+      location: editingAsset.location || '',
+      notes: editingAsset.notes || '',
+      warranty_expiry: editingAsset.warranty_expiry || ''
+    };
+  }
+  return {
     name: '',
     category: 'Other',
     purchase_date: new Date().toISOString().split('T')[0],
@@ -47,39 +58,14 @@ export const AssetForm: React.FC<Props> = ({ onAdd, onUpdate, editingAsset, onCa
     location: '',
     notes: '',
     warranty_expiry: ''
-  });
+  };
+}
 
-  useEffect(() => {
-    if (editingAsset) {
-      setMode('manual');
-      setFormData({
-        name: editingAsset.name,
-        category: editingAsset.category,
-        purchase_date: editingAsset.purchase_date,
-        store: editingAsset.store || '',
-        price: editingAsset.price,
-        resale_price: editingAsset.resale_price || 0,
-        photo_url: editingAsset.photo_url || '',
-        location: editingAsset.location || '',
-        notes: editingAsset.notes || '',
-        warranty_expiry: editingAsset.warranty_expiry || ''
-      });
-    } else {
-        // Reset form when not editing
-        setFormData({
-            name: '',
-            category: 'Other',
-            purchase_date: new Date().toISOString().split('T')[0],
-            store: '',
-            price: 0,
-            resale_price: 0,
-            photo_url: '',
-            location: '',
-            notes: '',
-            warranty_expiry: ''
-        });
-    }
-  }, [editingAsset]);
+export const AssetForm: React.FC<Props> = ({ onAdd, onUpdate, editingAsset, onCancelEdit }) => {
+  const [mode, setMode] = useState<InputMode>('manual');
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [voiceText, setVoiceText] = useState('');
+  const [formData, setFormData] = useState<NewAsset>(() => buildInitialFormData(editingAsset));
 
   const handleSimulatedProcess = (type: 'image' | 'voice') => {
       setIsProcessing(true);

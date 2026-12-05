@@ -75,8 +75,11 @@ export const AICardGenerator: React.FC<Props> = ({ assets, isOpen, onClose }) =>
         });
         setImageUrl(response.data.imageUrl);
         setVibe(response.data.vibe);
-    } catch (err: any) {
-        setError(err.response?.data?.error || "生成失败，请检查 API Key 或网络");
+    } catch (err: unknown) {
+        const message = axios.isAxiosError(err)
+            ? (err.response?.data as { error?: string } | undefined)?.error
+            : undefined;
+        setError(message || "生成失败，请检查 API Key 或网络");
     } finally {
         setLoading(false);
     }

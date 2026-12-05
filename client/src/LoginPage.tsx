@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useAuth } from './AuthContext';
+import { useAuth } from './useAuth';
 import axios from 'axios';
 import { User, Lock, AlertCircle, ArrowRight, Activity, Fingerprint, History, Sparkles } from 'lucide-react';
 import clsx from 'clsx';
@@ -23,15 +23,19 @@ export const LoginPage: React.FC = () => {
       const response = await axios.post(`${API_URL}${endpoint}`, { username, password });
       const { token, user } = response.data;
       login(token, user);
-    } catch (err: any) {
-      if (err.response) {
-        // The server responded with a status code that falls out of the range of 2xx
-        setError(err.response.data?.error || "注册失败，请重试");
-      } else if (err.request) {
-        // The request was made but no response was received
-        setError("无法连接到服务器，请确保后台服务已启动");
+    } catch (err: unknown) {
+      if (axios.isAxiosError(err)) {
+        if (err.response) {
+          // The server responded with a status code that falls out of the range of 2xx
+          const data = err.response.data as { error?: string } | undefined;
+          setError(data?.error || "操作失败，请重试");
+        } else if (err.request) {
+          // The request was made but no response was received
+          setError("无法连接到服务器，请确保后台服务已启动");
+        } else {
+          setError("发生未知错误");
+        }
       } else {
-        // Something happened in setting up the request that triggered an Error
         setError("发生未知错误");
       }
     } finally {

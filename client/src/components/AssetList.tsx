@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import type { Asset } from '../types';
 import { Smartphone, Monitor, Laptop, Camera, Headphones, Keyboard, Box, Trash2, MapPin, Car, Gamepad2, Tablet, BookOpen, Pencil, Fish, ArrowDownWideNarrow, ArrowUpNarrowWide, Calendar, DollarSign, TrendingUp, Loader2, Wrench, ShieldCheck, Gauge, Tv, ChevronRight, ChevronDown, Droplet, Wind, AlertCircle, CheckCircle2, Save, X, Edit2 } from 'lucide-react';
-import { differenceInDays, parseISO, format } from 'date-fns';
+import { differenceInDays, parseISO, format, isValid } from 'date-fns';
 import clsx from 'clsx';
 import axios from 'axios';
 import { RepairServiceModal } from './RepairServiceModal';
 
-const ICONS: Record<string, React.FC<any>> = {
+const ICONS: Record<string, React.ComponentType<{ size?: number; className?: string }>> = {
     'Phone': Smartphone,
     'PC': Monitor,
     'Monitor': Monitor,
@@ -60,14 +60,24 @@ interface TireConfig {
     statusColor: string; // Tailwind class
 }
 
-const TireMaintenanceSection: React.FC<{ assetId: number }> = ({ }) => {
+const DEFAULT_TIRES: TireConfig[] = [
+    { id: '1', position: '左前轮', positionCode: 'Front-L', brand: '马牌 MC6', spec: '98V', dot: '1925', dotWeekYear: '2025年第19周', status: '准新胎，负责转向手感', statusColor: 'text-green-600' },
+    { id: '2', position: '右前轮', positionCode: 'Front-R', brand: '马牌 MC6', spec: '98V', dot: '1625', dotWeekYear: '2025年第16周', status: '准新胎，由原后轮调入', statusColor: 'text-green-600' },
+    { id: '3', position: '左后轮', positionCode: 'Rear-L', brand: '马牌 MC7', spec: '102Y XL', dot: '3125', dotWeekYear: '2025年第31周', status: '加强型，负责抓地防甩尾', statusColor: 'text-blue-600' },
+    { id: '4', position: '右后轮', positionCode: 'Rear-R', brand: '马牌 MC7', spec: '102Y XL', dot: '3325', dotWeekYear: '2025年第33周', status: '全新胎，刚刚更换', statusColor: 'text-blue-600' },
+];
+
+const TireMaintenanceSection: React.FC<{ assetId: number }> = ({ assetId }) => {
+    const storageKey = `alive_tires_${assetId}`;
     const [isEditing, setIsEditing] = useState(false);
-    const [tires, setTires] = useState<TireConfig[]>([
-        { id: '1', position: '左前轮', positionCode: 'Front-L', brand: '马牌 MC6', spec: '98V', dot: '1925', dotWeekYear: '2025年第19周', status: '准新胎，负责转向手感', statusColor: 'text-green-600' },
-        { id: '2', position: '右前轮', positionCode: 'Front-R', brand: '马牌 MC6', spec: '98V', dot: '1625', dotWeekYear: '2025年第16周', status: '准新胎，由原后轮调入', statusColor: 'text-green-600' },
-        { id: '3', position: '左后轮', positionCode: 'Rear-L', brand: '马牌 MC7', spec: '102Y XL', dot: '3125', dotWeekYear: '2025年第31周', status: '加强型，负责抓地防甩尾', statusColor: 'text-blue-600' },
-        { id: '4', position: '右后轮', positionCode: 'Rear-R', brand: '马牌 MC7', spec: '102Y XL', dot: '3325', dotWeekYear: '2025年第33周', status: '全新胎，刚刚更换', statusColor: 'text-blue-600' },
-    ]);
+    const [tires, setTires] = useState<TireConfig[]>(() => {
+        try {
+            const saved = localStorage.getItem(storageKey);
+            return saved ? (JSON.parse(saved) as TireConfig[]) : DEFAULT_TIRES;
+        } catch {
+            return DEFAULT_TIRES;
+        }
+    });
 
     // Temp state for editing
     const [tempTires, setTempTires] = useState<TireConfig[]>([]);
@@ -83,8 +93,12 @@ const TireMaintenanceSection: React.FC<{ assetId: number }> = ({ }) => {
 
     const handleSave = () => {
         setTires(tempTires);
+        try {
+            localStorage.setItem(storageKey, JSON.stringify(tempTires));
+        } catch {
+            // Ignore storage quota errors
+        }
         setIsEditing(false);
-        // Here you would typically save to backend
     };
 
     const updateGem = (index: number, field: keyof TireConfig, value: string) => {
@@ -237,8 +251,15 @@ export const AssetList: React.FC<Props> = ({ assets, onDelete, onEdit }) => {
         }
     };
 
+    const formatPurchaseDate = (dateStr: string) => {
+        if (!dateStr) return '-';
+        const parsed = parseISO(dateStr);
+        return isValid(parsed) ? format(parsed, 'yyyy-MM-dd') : dateStr;
+    };
+
     const getCostMetrics = (asset: Asset) => {
-        const days = differenceInDays(new Date(), parseISO(asset.purchase_date));
+        const parsed = asset.purchase_date ? parseISO(asset.purchase_date) : new Date();
+        const days = isValid(parsed) ? differenceInDays(new Date(), parsed) : 1;
         const daysUsed = days > 0 ? days : 1;
 
         const dailyCost = asset.price / daysUsed;
@@ -388,7 +409,7 @@ export const AssetList: React.FC<Props> = ({ assets, onDelete, onEdit }) => {
                                                 {!asset.photo_url && <Icon className="text-gray-400 shrink-0" size={20} />}
                                                 <h3 className="text-lg font-bold text-gray-800 leading-tight break-words">{asset.name}</h3>
                                             </div>
-                                            <p className="text-xs text-gray-500 ml-0.5">{format(parseISO(asset.purchase_date), 'yyyy-MM-dd')} • 已用 {daysUsed} 天</p>
+                                            <p className="text-xs text-gray-500 ml-0.5">{formatPurchaseDate(asset.purchase_date)} • 已用 {daysUsed} 天</p>
                                         </div>
                                         <div className="flex items-center space-x-2">
                                             {asset.warranty_expiry && (
@@ -516,9 +537,18 @@ export const AssetList: React.FC<Props> = ({ assets, onDelete, onEdit }) => {
                                                 <div className="w-full bg-purple-200 rounded-full h-1.5">
                                                     <div
                                                         className="bg-purple-600 h-1.5 rounded-full"
-                                                        style={{ width: `${statsMap[asset.id].percentile}%` }}
+                                                        style={{ width: `${Math.min(100, Math.max(0, statsMap[asset.id].percentile))}%` }}
                                                     ></div>
                                                 </div>
+                                                <div className="flex justify-between text-purple-700">
+                                                    <span>市场均价参考</span>
+                                                    <span className="font-mono font-bold">¥{statsMap[asset.id].market_average}</span>
+                                                </div>
+                                                {statsMap[asset.id].message && (
+                                                    <p className="text-purple-900 bg-white/70 rounded p-2 border border-purple-100 leading-relaxed">
+                                                        {statsMap[asset.id].message}
+                                                    </p>
+                                                )}
                                                 <div className="pt-1 text-purple-700 leading-relaxed">
                                                     建议持有时长: <span className="font-bold">{statsMap[asset.id].best_resale_days}天</span>
                                                     <br />
